@@ -2,6 +2,7 @@ package com.aims.infra.persistence.service.impl;
 
 import com.aims.agent.ResumePromptBuilder;
 import com.aims.ai.facade.AiChatFacade;
+import com.aims.ai.router.AiFailureMessages;
 import com.aims.ai.router.ModelRouter;
 import com.aims.ai.router.ModelTier;
 import com.aims.core.common.ErrorCode;
@@ -233,6 +234,11 @@ public class ResumeServiceImpl implements ResumeService {
             throw new BizException(ErrorCode.RESUME_PARSE_FAILED, "仅解析成功的简历可编辑: " + id);
         }
         validateParsedResume(parsed);
+        if ((parsed.candidateName() != null && parsed.candidateName().trim().length() > 100)
+                || (parsed.phone() != null && parsed.phone().trim().length() > 20)
+                || (parsed.email() != null && parsed.email().trim().length() > 100)) {
+            throw new BizException(ErrorCode.RESUME_PARSE_FAILED, "姓名、电话或邮箱超出长度限制");
+        }
         try {
             String parsedJson = objectMapper.writeValueAsString(parsed);
             resumeMapper.updateParsedJson(id, parsedJson);
@@ -326,8 +332,9 @@ public class ResumeServiceImpl implements ResumeService {
             resumeMapper.markEmbedded(id, vectorString, modelName, vector.length);
         } catch (Exception e) {
             log.error("简历向量化失败 id={}", id, e);
-            resumeMapper.markEmbeddingFailed(id, errorSummary(e));
-            throw new BizException(ErrorCode.EMBEDDING_FAILED, "简历向量化失败: " + id, e);
+            String message = AiFailureMessages.describe(e, "向量模型");
+            resumeMapper.markEmbeddingFailed(id, message);
+            throw new BizException(ErrorCode.EMBEDDING_FAILED, message, e);
         }
     }
 

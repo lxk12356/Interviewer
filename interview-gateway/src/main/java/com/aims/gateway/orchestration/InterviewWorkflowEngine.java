@@ -167,10 +167,7 @@ public class InterviewWorkflowEngine {
             updateRoundGauge(existing);
 
             sessionService.tryTransitionTo(
-                    sessionId,
-                    SessionStatus.IN_PROGRESS,
-                    SessionStatus.PLANNING,
-                    SessionStatus.PLANNING);
+                    sessionId, SessionStatus.IN_PROGRESS, SessionStatus.READY, SessionStatus.READY);
             incrementExecution("startInterview", "success");
             return false;
         }
@@ -199,10 +196,7 @@ public class InterviewWorkflowEngine {
         }
         // 幂等转移：REST /start 可能已将状态改为 IN_PROGRESS，tryTransitionTo 不会重复转移
         sessionService.tryTransitionTo(
-                sessionId,
-                SessionStatus.IN_PROGRESS,
-                SessionStatus.PLANNING,
-                SessionStatus.PLANNING);
+                sessionId, SessionStatus.IN_PROGRESS, SessionStatus.READY, SessionStatus.READY);
         incrementExecution("startInterview", "success");
         return true;
     }
@@ -533,13 +527,10 @@ public class InterviewWorkflowEngine {
                 sessionId,
                 state.forceEnd(),
                 state.lastError());
-        // 首次出题失败时会话仍可能是 PLANNING，先完成启动状态转移才能进入评估。
+        // 首次出题失败时会话仍可能是 READY，先完成启动状态转移才能进入评估。
         if (!finished) {
             sessionService.tryTransitionTo(
-                    sessionId,
-                    SessionStatus.IN_PROGRESS,
-                    SessionStatus.PLANNING,
-                    SessionStatus.PLANNING);
+                    sessionId, SessionStatus.IN_PROGRESS, SessionStatus.READY, SessionStatus.READY);
         }
         finishInterview(sessionId);
         return true;

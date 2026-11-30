@@ -200,7 +200,7 @@ public class InterviewAccessController {
         return Result.ok(null);
     }
 
-    @Operation(summary = "候选开始面试", description = "CANDIDATE_ONLY 模式下候选人确认开始，PLANNING → IN_PROGRESS")
+    @Operation(summary = "候选开始面试", description = "CANDIDATE_ONLY 模式下候选人确认开始，READY → IN_PROGRESS")
     @PreAuthorize("hasRole('GUEST')")
     @PostMapping("/{sessionId}/start")
     public Result<GuestSessionResponse> start(@PathVariable Long sessionId) {
@@ -209,7 +209,7 @@ public class InterviewAccessController {
         if (!"CANDIDATE_ONLY".equals(session.getAccessMode())) {
             throw new BizException(ErrorCode.ACCESS_DENIED, "该会话未开放候选端入口");
         }
-        if (SessionStatus.valueOf(session.getStatus()) != SessionStatus.PLANNING) {
+        if (SessionStatus.valueOf(session.getStatus()) != SessionStatus.READY) {
             throw new BizException(ErrorCode.SESSION_STATUS_CONFLICT);
         }
         sessionService.updateStatus(sessionId, SessionStatus.IN_PROGRESS);

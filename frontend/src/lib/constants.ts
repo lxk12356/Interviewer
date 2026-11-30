@@ -15,6 +15,7 @@ export const PARSE_STATUSES = ['PENDING', 'PARSED', 'FAILED'] as const;
 export const SESSION_STATUSES = [
   'CREATED',
   'PLANNING',
+  'READY',
   'IN_PROGRESS',
   'EVALUATING',
   'REPORTING',

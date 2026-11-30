@@ -45,6 +45,16 @@ public class InterviewSessionEntity {
     @TableField("started_at")
     private Instant startedAt; // 面试开始时间
 
+    private String planError;
+
+    public String getPlanError() {
+        return planError;
+    }
+
+    public void setPlanError(String planError) {
+        this.planError = planError;
+    }
+
     @TableField("ended_at")
     private Instant endedAt; // 面试结束时间
 

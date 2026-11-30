@@ -180,9 +180,19 @@ class SessionStatusTest {
     @Nested
     class PlanningTransitions {
         @Test
-        void planningToInProgress() {
-            org.junit.jupiter.api.Assertions.assertTrue(
+        void cannotStartWhilePlanIsGenerating() {
+            org.junit.jupiter.api.Assertions.assertFalse(
                     SessionStatus.PLANNING.canTransitionTo(SessionStatus.IN_PROGRESS));
+            org.junit.jupiter.api.Assertions.assertTrue(
+                    SessionStatus.READY.canTransitionTo(SessionStatus.IN_PROGRESS));
+            org.junit.jupiter.api.Assertions.assertTrue(
+                    SessionStatus.READY.canTransitionTo(SessionStatus.CANCELLED));
+        }
+
+        @Test
+        void planningToReady() {
+            org.junit.jupiter.api.Assertions.assertTrue(
+                    SessionStatus.PLANNING.canTransitionTo(SessionStatus.READY));
         }
 
         @Test

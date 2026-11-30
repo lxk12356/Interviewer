@@ -27,7 +27,8 @@ public record InterviewResponse(
         String accessMode,
         String finishedBy,
         String finishReason,
-        Boolean ttsEnabled) {
+        Boolean ttsEnabled,
+        String planError) {
 
     /** 从持久化实体构建响应。 */
     public static InterviewResponse from(InterviewSessionEntity entity) {
@@ -63,6 +64,7 @@ public record InterviewResponse(
                 entity.getAccessMode(),
                 entity.getFinishedBy(),
                 entity.getFinishReason(),
-                entity.getTtsEnabled());
+                entity.getTtsEnabled(),
+                entity.getPlanError());
     }
 }

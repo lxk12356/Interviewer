@@ -97,6 +97,29 @@ public interface InterviewSessionMapper extends BaseMapper<InterviewSessionEntit
             @Param("from1") String from1,
             @Param("from2") String from2);
 
+    /** 仅领取新建或计划阶段失败的会话；同时阻止双击和并发生成。 */
+    @Update(
+            "UPDATE interview_session SET status = 'PLANNING', plan_error = NULL, updated_at ="
+                + " now() WHERE id = #{id} AND status IN ('CREATED', 'FAILED') AND plan_json IS"
+                + " NULL AND started_at IS NULL AND ended_at IS NULL AND current_round_id IS NULL"
+                + " AND evaluation_status IS NULL")
+    int tryStartPlan(@Param("id") Long id);
+
+    /** 只结束尚未完成的计划生成，不覆盖取消或已完成的状态。 */
+    @Update(
+            "UPDATE interview_session SET status = 'FAILED', plan_error = #{error}, updated_at ="
+                    + " now() WHERE id = #{id} AND status = 'PLANNING' AND plan_json IS NULL")
+    int failPlan(@Param("id") Long id, @Param("error") String error);
+
+    @Update(
+            "UPDATE interview_session SET status = 'READY', plan_json = #{plan}::jsonb, plan_error"
+                + " = NULL, tts_enabled = #{ttsEnabled}, updated_at = now() WHERE id = #{id} AND"
+                + " status = 'PLANNING' AND plan_json IS NULL")
+    int completePlan(
+            @Param("id") Long id,
+            @Param("plan") String plan,
+            @Param("ttsEnabled") boolean ttsEnabled);
+
     // ---------- 仪表盘聚合查询 ----------
 
     /** 按状态分组统计会话数量。 */

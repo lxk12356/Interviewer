@@ -189,6 +189,21 @@ public class InterviewSessionServiceImpl implements InterviewSessionService {
     }
 
     @Override
+    public boolean tryStartPlan(Long id) {
+        return sessionMapper.tryStartPlan(id) > 0;
+    }
+
+    @Override
+    public boolean failPlan(Long id, String error) {
+        return sessionMapper.failPlan(id, error) > 0;
+    }
+
+    @Override
+    public boolean completePlan(Long id, String planJson, boolean ttsEnabled) {
+        return sessionMapper.completePlan(id, planJson, ttsEnabled) > 0;
+    }
+
+    @Override
     public boolean tryTransitionTo(
             Long id, SessionStatus target, SessionStatus from1, SessionStatus from2) {
         int affected =
@@ -308,9 +323,7 @@ public class InterviewSessionServiceImpl implements InterviewSessionService {
         // 若据此直接回 REPORTING，就会跳过评估、拿 3 轮评分生成残缺报告。
         int evaluated = entity.getEvaluatedRounds() == null ? 0 : entity.getEvaluatedRounds();
         int total =
-                entity.getTotalRoundsToEvaluate() == null
-                        ? 0
-                        : entity.getTotalRoundsToEvaluate();
+                entity.getTotalRoundsToEvaluate() == null ? 0 : entity.getTotalRoundsToEvaluate();
         boolean evaluationCompleted = total > 0 && evaluated >= total;
         SessionStatus target =
                 evaluationCompleted ? SessionStatus.REPORTING : SessionStatus.EVALUATING;

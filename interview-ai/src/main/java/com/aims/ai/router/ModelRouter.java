@@ -160,7 +160,7 @@ public class ModelRouter {
             throw e;
         } catch (Exception e) {
             throw new AiException(
-                    ErrorCode.EMBEDDING_FAILED, "向量化失败 text=" + truncate(text, 100), e);
+                    ErrorCode.EMBEDDING_FAILED, AiFailureMessages.describe(e, "向量模型"), e);
         }
     }
 
@@ -194,7 +194,8 @@ public class ModelRouter {
         } catch (AiException e) {
             throw e;
         } catch (Exception e) {
-            throw new AiException(ErrorCode.EMBEDDING_FAILED, "批量向量化失败 size=" + texts.size(), e);
+            throw new AiException(
+                    ErrorCode.EMBEDDING_FAILED, AiFailureMessages.describe(e, "向量模型"), e);
         }
     }
 

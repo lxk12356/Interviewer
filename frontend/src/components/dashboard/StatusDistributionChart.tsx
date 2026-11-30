@@ -14,6 +14,7 @@ interface StatusDistributionChartProps {
 /** 与 StatusDot 语义一致、适配深浅主题的状态色板 */
 const STATUS_COLORS: Record<string, { light: string; dark: string }> = {
   CREATED: { light: '#94a3b8', dark: '#64748b' },
+  READY: { light: '#34d399', dark: '#059669' },
   PLANNING: { light: '#a8b4c8', dark: '#6b7890' },
   IN_PROGRESS: { light: '#d4dce8', dark: '#3d4a6b' },
   EVALUATING: { light: '#ffc24d', dark: '#d97e0d' },
@@ -57,12 +58,7 @@ export function StatusDistributionChart({ data, total }: StatusDistributionChart
                 >
                   {items.map((item) => {
                     const colors = STATUS_COLORS[item.status];
-                    return (
-                      <Cell
-                        key={item.status}
-                        fill={isDark ? colors?.dark : colors?.light}
-                      />
-                    );
+                    return <Cell key={item.status} fill={isDark ? colors?.dark : colors?.light} />;
                   })}
                 </Pie>
                 <Tooltip

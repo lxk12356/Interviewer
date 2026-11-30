@@ -2,6 +2,7 @@
 export type SessionStatus =
   | 'CREATED'
   | 'PLANNING'
+  | 'READY'
   | 'IN_PROGRESS'
   | 'EVALUATING'
   | 'REPORTING'
@@ -45,6 +46,7 @@ export interface InterviewResponse {
   status: SessionStatus;
   persona: InterviewerPersona;
   planJson: string | null;
+  planError?: string | null;
   startedAt: string | null;
   endedAt: string | null;
   totalScore: number | null;

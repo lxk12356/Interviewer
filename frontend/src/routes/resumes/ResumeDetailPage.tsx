@@ -98,7 +98,12 @@ export function ResumeDetailPage() {
 
   const startEdit = () => {
     if (resume?.parsedResume) {
-      setDraft(JSON.parse(JSON.stringify(resume.parsedResume)));
+      setDraft({
+        ...JSON.parse(JSON.stringify(resume.parsedResume)),
+        candidateName: resume.candidateName,
+        phone: resume.phone,
+        email: resume.email,
+      });
       setIsEditing(true);
     }
   };
@@ -245,7 +250,9 @@ export function ResumeDetailPage() {
   }
 
   const parsed = isEditing ? draft : resume.parsedResume;
-  const parsing = resume.parseStatus === 'PENDING' || parseMutation.isPending;
+  const parsing = ['PENDING', 'PROCESSING'].includes(resume.parseStatus) || parseMutation.isPending;
+  const parsedName = resume.parsedResume?.candidateName?.trim();
+  const nameMismatch = !!parsedName && parsedName !== resume.candidateName?.trim();
   const canEdit = resume.parseStatus === 'PARSED';
 
   return (
@@ -287,6 +294,44 @@ export function ResumeDetailPage() {
           </div>
         }
       />
+
+      {nameMismatch && (
+        <GlassCard className="p-4">
+          <div role="status" className="space-y-2 text-sm">
+            <p>
+              {t('resumes.nameMismatch', {
+                saved: resume.candidateName || '-',
+                parsed: parsedName,
+              })}
+            </p>
+            <p className="text-text-muted">{t('resumes.nameMismatchHint')}</p>
+            {!isEditing && (
+              <SilverButton variant="ghost" onClick={startEdit}>
+                {t('common.edit')}
+              </SilverButton>
+            )}
+            {isEditing && (
+              <SilverButton
+                variant="ghost"
+                onClick={() => updateField('candidateName', parsedName!)}
+              >
+                {t('resumes.useParsedName')}
+              </SilverButton>
+            )}
+          </div>
+        </GlassCard>
+      )}
+      {resume.embeddingStatus === 'FAILED' && (
+        <GlassCard className="p-4">
+          <div role="alert" className="space-y-2 text-sm">
+            <p className="font-medium text-red-500">{t('resumes.embedFailed')}</p>
+            <p>{resume.embeddingError || t('resumes.embeddingFailureHint')}</p>
+            <SilverButton variant="ghost" onClick={() => navigate('/settings')}>
+              {t('interviews.checkModelSettings')}
+            </SilverButton>
+          </div>
+        </GlassCard>
+      )}
 
       {/* 基本信息 */}
       <GlassCard className="p-6">

@@ -1,5 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { http } from './client';
+import i18n from '@/i18n';
 import type { Page } from '@/types/common';
 import type {
   InterviewResponse,
@@ -21,8 +22,7 @@ export function useInterviewList(query: InterviewQuery = {}) {
   if (query.status) params.set('status', query.status);
   return useQuery({
     queryKey: [KEY, query],
-    queryFn: () =>
-      http.get<Page<InterviewResponse>>(`/api/v1/interviews?${params}`),
+    queryFn: () => http.get<Page<InterviewResponse>>(`/api/v1/interviews?${params}`),
   });
 }
 
@@ -75,21 +75,32 @@ export interface StartPlanBody {
 export function usePlanInterview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (params: { id: number; body?: StartPlanBody }) =>
-      http.post<InterviewResponse>(`/api/v1/interviews/${params.id}/plan`, params.body ?? {}),
-    onSuccess: (data) => {
+    mutationFn: async (params: { id: number; body?: StartPlanBody }) => {
+      try {
+        return await http.post<InterviewResponse>(
+          `/api/v1/interviews/${params.id}/plan`,
+          params.body ?? {},
+          { signal: AbortSignal.timeout(195_000) },
+        );
+      } catch (error) {
+        if (error instanceof DOMException && error.name === 'TimeoutError') {
+          throw new Error(i18n.t('interviews.planRequestTimeout'));
+        }
+        throw error;
+      }
+    },
+    onSettled: (_data, _error, params) => {
       qc.invalidateQueries({ queryKey: [KEY] });
-      qc.invalidateQueries({ queryKey: [KEY, data.id] });
+      qc.invalidateQueries({ queryKey: [KEY, params.id] });
     },
   });
 }
 
-/** 开始面试（从 PLANNING 进入 IN_PROGRESS） */
+/** 开始面试（从 READY 进入 IN_PROGRESS） */
 export function useStartInterview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) =>
-      http.post<InterviewResponse>(`/api/v1/interviews/${id}/start`),
+    mutationFn: (id: number) => http.post<InterviewResponse>(`/api/v1/interviews/${id}/start`),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: [KEY, data.id] });
@@ -101,8 +112,7 @@ export function useStartInterview() {
 export function useFinishInterview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) =>
-      http.post<InterviewResponse>(`/api/v1/interviews/${id}/finish`),
+    mutationFn: (id: number) => http.post<InterviewResponse>(`/api/v1/interviews/${id}/finish`),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: [KEY, data.id] });
@@ -114,8 +124,7 @@ export function useFinishInterview() {
 export function usePauseInterview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) =>
-      http.post<InterviewResponse>(`/api/v1/interviews/${id}/pause`),
+    mutationFn: (id: number) => http.post<InterviewResponse>(`/api/v1/interviews/${id}/pause`),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: [KEY, data.id] });
@@ -127,8 +136,7 @@ export function usePauseInterview() {
 export function useCancelInterview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) =>
-      http.post<InterviewResponse>(`/api/v1/interviews/${id}/cancel`),
+    mutationFn: (id: number) => http.post<InterviewResponse>(`/api/v1/interviews/${id}/cancel`),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: [KEY, data.id] });
@@ -140,8 +148,7 @@ export function useCancelInterview() {
 export function useResumeInterview() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (id: number) =>
-      http.post<InterviewResponse>(`/api/v1/interviews/${id}/resume`),
+    mutationFn: (id: number) => http.post<InterviewResponse>(`/api/v1/interviews/${id}/resume`),
     onSuccess: (data) => {
       qc.invalidateQueries({ queryKey: [KEY] });
       qc.invalidateQueries({ queryKey: [KEY, data.id] });
@@ -208,10 +215,10 @@ export function useGenerateAccess() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (params: { id: number; password?: string; proctor?: ProctorConfig }) =>
-      http.post<InterviewAccessConfig>(
-        `/api/v1/interviews/${params.id}/access/generate`,
-        { password: params.password, proctor: params.proctor },
-      ),
+      http.post<InterviewAccessConfig>(`/api/v1/interviews/${params.id}/access/generate`, {
+        password: params.password,
+        proctor: params.proctor,
+      }),
     onSuccess: (_data, vars) => {
       qc.invalidateQueries({ queryKey: [KEY, vars.id, 'access'] });
       qc.invalidateQueries({ queryKey: [KEY, vars.id] });
@@ -223,7 +230,8 @@ export function useGenerateAccess() {
 export function useProctorEvents(id: number | undefined, enabled: boolean) {
   return useQuery({
     queryKey: [KEY, id, 'proctor', 'events'],
-    queryFn: () => http.get<ProctorEvent[]>(`/api/v1/interviews/${id}/proctor/events?after=0&limit=100`),
+    queryFn: () =>
+      http.get<ProctorEvent[]>(`/api/v1/interviews/${id}/proctor/events?after=0&limit=100`),
     enabled: !!id && enabled,
     refetchInterval: enabled ? 5000 : false,
   });

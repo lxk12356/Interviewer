@@ -1,4 +1,5 @@
 package com.aims.infra.persistence.service;
+
 import com.aims.core.dashboard.DashboardStats;
 import com.aims.core.session.SessionStatus;
 import com.aims.infra.persistence.entity.InterviewSessionEntity;
@@ -54,6 +55,12 @@ public interface InterviewSessionService {
     /** 保存面试计划 JSON。 */
     InterviewSessionEntity savePlan(Long id, String planJson);
 
+    boolean tryStartPlan(Long id);
+
+    boolean failPlan(Long id, String error);
+
+    boolean completePlan(Long id, String planJson, boolean ttsEnabled);
+
     /** 标记开始时间。 */
     InterviewSessionEntity markStarted(Long id);
 
@@ -91,8 +98,8 @@ public interface InterviewSessionService {
      *
      * @param sessionId 面试会话 ID
      * @return 重置后的会话实体
-     * @throws com.aims.core.common.exception.BizException 当前状态不在可重跑范围（只允许
-     *     FAILED / EVALUATING / REPORTING）
+     * @throws com.aims.core.common.exception.BizException 当前状态不在可重跑范围（只允许 FAILED / EVALUATING /
+     *     REPORTING）
      */
     InterviewSessionEntity retryEvaluation(Long sessionId);
 
@@ -105,14 +112,12 @@ public interface InterviewSessionService {
      * <p>替代 {@link #updateEvaluatedRounds} 的"应用自增"写法。原因：
      *
      * <ul>
-     *   <li>原实现里"批量插入评分"和"自增写进度"是两条独立语句/事务，前者成功、后者失败时
-     *       会留下"评分已写、进度没进"的不一致；
+     *   <li>原实现里"批量插入评分"和"自增写进度"是两条独立语句/事务，前者成功、后者失败时 会留下"评分已写、进度没进"的不一致；
      *   <li>而进度正是重跑判据（{@code retryEvaluation} 据此决定回 EVALUATING 还是 REPORTING），
      *       一旦偏小就会把已完成的轮次误判为未完成，触发不必要的全量重评。
      * </ul>
      *
-     * <p>改为"按库实算 + 幂等"后：某次刷新失败只是暂时落后，下一次刷新会自动补正，
-     * 因此不需要为这两步引入事务（事务只能保证单次原子，救不回已经错位的旧值）。
+     * <p>改为"按库实算 + 幂等"后：某次刷新失败只是暂时落后，下一次刷新会自动补正， 因此不需要为这两步引入事务（事务只能保证单次原子，救不回已经错位的旧值）。
      */
     void refreshEvaluatedRounds(Long sessionId);
 

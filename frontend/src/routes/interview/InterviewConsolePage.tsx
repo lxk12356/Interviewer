@@ -133,13 +133,11 @@ export function InterviewConsolePage() {
     : null;
 
   // 生成中 = 本地请求进行中 ∪ 服务端仍处于生成窗口（切页/刷新后 mutation 状态丢失，靠 2s 轮询兜底）
-  const isGenerating =
-    planMutation.isPending ||
-    (interview?.status === 'PLANNING' && !interview?.planJson);
+  const isGenerating = planMutation.isPending || interview?.status === 'PLANNING';
 
   // 生成中不可生成/重新生成候选人链接（计划未生成完成）
   const canGenerate =
-    !isGenerating && (interview?.status === 'PLANNING' || interview?.status === 'PAUSED');
+    !isGenerating && (interview?.status === 'READY' || interview?.status === 'PAUSED');
 
   const handleCopyLink = () => {
     if (!candidateLink) return;
@@ -256,11 +254,30 @@ export function InterviewConsolePage() {
         {/* 左侧：状态卡片 + 操作按钮 */}
         <div className="space-y-4 lg:col-span-1">
           <StatusCard interview={interview} />
+          {interview.status === 'FAILED' && !interview.planJson && !interview.startedAt && (
+            <GlassCard className="p-5">
+              <div role="alert" className="space-y-3 text-sm">
+                <p className="font-medium text-red-500">{t('interviews.planFailedTitle')}</p>
+                <p>{interview.planError || t('interviews.planFailedHint')}</p>
+                <SilverButton variant="ghost" onClick={() => navigate('/settings')}>
+                  {t('interviews.checkModelSettings')}
+                </SilverButton>
+              </div>
+            </GlassCard>
+          )}
           <GlassCard className="p-5">
-            <h3 className="mb-3 text-sm font-medium text-text-muted">{t('interviews.actionsTitle')}</h3>
+            <h3 className="mb-3 text-sm font-medium text-text-muted">
+              {t('interviews.actionsTitle')}
+            </h3>
             <ActionButtons
               status={interview.status}
               planning={isGenerating}
+              canRetryPlan={
+                !interview.planJson &&
+                !interview.startedAt &&
+                !interview.endedAt &&
+                !interview.evaluationStatus
+              }
               onStart={handleStart}
               onBeginInterview={handleBeginInterview}
               onCancel={handleCancel}
@@ -276,8 +293,7 @@ export function InterviewConsolePage() {
               onBack={() => navigate('/interviews')}
             />
           </GlassCard>
-          {(interview.status === 'EVALUATING' ||
-            interview.status === 'REPORTING') && (
+          {(interview.status === 'EVALUATING' || interview.status === 'REPORTING') && (
             <EvaluationProgress
               status={interview.status}
               evaluatedRounds={interview.evaluatedRounds}
@@ -293,14 +309,13 @@ export function InterviewConsolePage() {
           ) : (
             <PlanViewer planJson={interview.planJson} />
           )}
-          <RoundTimeline
-            planJson={interview.planJson}
-            currentRoundId={null}
-          />
+          <RoundTimeline planJson={interview.planJson} currentRoundId={null} />
 
           {/* 候选人入口 */}
           <GlassCard className="p-5">
-            <h3 className="mb-3 text-sm font-medium text-text-primary">{t('interviews.candidateAccess')}</h3>
+            <h3 className="mb-3 text-sm font-medium text-text-primary">
+              {t('interviews.candidateAccess')}
+            </h3>
             {accessLoading ? (
               <Skeleton className="h-20 w-full" />
             ) : (
@@ -308,9 +323,7 @@ export function InterviewConsolePage() {
                 {/* NONE：未生成链接 */}
                 {(!accessConfig?.accessMode || accessConfig.accessMode === 'NONE') && (
                   <>
-                    <p className="text-xs text-text-muted">
-                      {t('interviews.accessNoneHint')}
-                    </p>
+                    <p className="text-xs text-text-muted">{t('interviews.accessNoneHint')}</p>
                     <SilverButton
                       onClick={() => setShowGenerate((v) => !v)}
                       disabled={!canGenerate}
@@ -347,26 +360,29 @@ export function InterviewConsolePage() {
                           )}
                         </div>
                         <div className="flex items-center gap-2">
-                        <Select
-                          value={generateLang}
-                          onChange={(v) => setGenerateLang(v as LanguageCode)}
-                          title={t('interviews.candidateLanguage')}
-                          className="shrink-0"
-                          options={SUPPORTED_LANGUAGES.map((l) => ({
-                            value: l.code,
-                            label: l.label,
-                          }))}
-                        />
-                        <input
-                          type="text"
-                          value={generatePassword}
-                          onChange={(e) => setGeneratePassword(e.target.value)}
-                          placeholder={t('interviews.accessPasswordPlaceholder')}
-                          className="min-w-0 flex-1 rounded-lg border border-border-default bg-surface-overlay px-3 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
-                        />
-                        <SilverButton onClick={handleGenerate} disabled={generateMutation.isPending}>
-                          {t('common.confirm')}
-                        </SilverButton>
+                          <Select
+                            value={generateLang}
+                            onChange={(v) => setGenerateLang(v as LanguageCode)}
+                            title={t('interviews.candidateLanguage')}
+                            className="shrink-0"
+                            options={SUPPORTED_LANGUAGES.map((l) => ({
+                              value: l.code,
+                              label: l.label,
+                            }))}
+                          />
+                          <input
+                            type="text"
+                            value={generatePassword}
+                            onChange={(e) => setGeneratePassword(e.target.value)}
+                            placeholder={t('interviews.accessPasswordPlaceholder')}
+                            className="min-w-0 flex-1 rounded-lg border border-border-default bg-surface-overlay px-3 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
+                          />
+                          <SilverButton
+                            onClick={handleGenerate}
+                            disabled={generateMutation.isPending}
+                          >
+                            {t('common.confirm')}
+                          </SilverButton>
                         </div>
                       </div>
                     )}
@@ -378,7 +394,9 @@ export function InterviewConsolePage() {
                   <>
                     {candidateLink && (
                       <div className="rounded-lg border border-border-subtle bg-surface-overlay px-3 py-2.5">
-                        <p className="mb-1 text-xs text-text-muted">{t('interviews.candidateLinkHint')}</p>
+                        <p className="mb-1 text-xs text-text-muted">
+                          {t('interviews.candidateLinkHint')}
+                        </p>
                         <div className="flex items-center gap-2">
                           <code className="min-w-0 flex-1 truncate text-xs text-silver-300">
                             {candidateLink}
@@ -389,14 +407,9 @@ export function InterviewConsolePage() {
                         </div>
                       </div>
                     )}
-                    <p className="text-xs text-amber-400">
-                      {t('interviews.candidateOnlyHint')}
-                    </p>
+                    <p className="text-xs text-amber-400">{t('interviews.candidateOnlyHint')}</p>
                     <div className="flex flex-wrap items-center gap-2">
-                      <SilverButton
-                        variant="ghost"
-                        onClick={() => setShowResetPassword((v) => !v)}
-                      >
+                      <SilverButton variant="ghost" onClick={() => setShowResetPassword((v) => !v)}>
                         {t('interviews.resetPassword')}
                       </SilverButton>
                       <SilverButton variant="danger" onClick={handleDisableAccess}>
@@ -412,7 +425,9 @@ export function InterviewConsolePage() {
                           placeholder={t('interviews.newPasswordPlaceholder')}
                           className="min-w-0 flex-1 rounded-lg border border-border-default bg-surface-overlay px-3 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
                         />
-                        <SilverButton onClick={handleResetPassword}>{t('common.confirm')}</SilverButton>
+                        <SilverButton onClick={handleResetPassword}>
+                          {t('common.confirm')}
+                        </SilverButton>
                       </div>
                     )}
                   </>
@@ -458,26 +473,29 @@ export function InterviewConsolePage() {
                           )}
                         </div>
                         <div className="flex items-center gap-2">
-                        <Select
-                          value={generateLang}
-                          onChange={(v) => setGenerateLang(v as LanguageCode)}
-                          title={t('interviews.candidateLanguage')}
-                          className="shrink-0"
-                          options={SUPPORTED_LANGUAGES.map((l) => ({
-                            value: l.code,
-                            label: l.label,
-                          }))}
-                        />
-                        <input
-                          type="text"
-                          value={generatePassword}
-                          onChange={(e) => setGeneratePassword(e.target.value)}
-                          placeholder={t('interviews.accessPasswordPlaceholder')}
-                          className="min-w-0 flex-1 rounded-lg border border-border-default bg-surface-overlay px-3 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
-                        />
-                        <SilverButton onClick={handleGenerate} disabled={generateMutation.isPending}>
-                          {t('common.confirm')}
-                        </SilverButton>
+                          <Select
+                            value={generateLang}
+                            onChange={(v) => setGenerateLang(v as LanguageCode)}
+                            title={t('interviews.candidateLanguage')}
+                            className="shrink-0"
+                            options={SUPPORTED_LANGUAGES.map((l) => ({
+                              value: l.code,
+                              label: l.label,
+                            }))}
+                          />
+                          <input
+                            type="text"
+                            value={generatePassword}
+                            onChange={(e) => setGeneratePassword(e.target.value)}
+                            placeholder={t('interviews.accessPasswordPlaceholder')}
+                            className="min-w-0 flex-1 rounded-lg border border-border-default bg-surface-overlay px-3 py-1.5 text-sm text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
+                          />
+                          <SilverButton
+                            onClick={handleGenerate}
+                            disabled={generateMutation.isPending}
+                          >
+                            {t('common.confirm')}
+                          </SilverButton>
                         </div>
                       </div>
                     )}
@@ -519,11 +537,10 @@ export function InterviewConsolePage() {
           className="fixed inset-0 z-50 flex items-center justify-center p-4"
           onClick={() => setRevealedPassword(null)}
         >
-          <GlassCard
-            className="w-full max-w-sm p-6"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <h3 className="mb-1 text-lg font-semibold text-text-primary">{t('interviews.passwordDialogTitle')}</h3>
+          <GlassCard className="w-full max-w-sm p-6" onClick={(e) => e.stopPropagation()}>
+            <h3 className="mb-1 text-lg font-semibold text-text-primary">
+              {t('interviews.passwordDialogTitle')}
+            </h3>
             <p className="mb-4 text-sm text-text-muted">{t('interviews.passwordDialogHint')}</p>
             <div className="flex items-center gap-2 rounded-lg border border-border-subtle bg-surface-overlay px-3 py-2.5">
               <code className="min-w-0 flex-1 truncate text-sm font-mono text-silver-300">

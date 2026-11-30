@@ -1,5 +1,7 @@
 package com.aims.gateway.controller.interview;
+
 import com.aims.agent.InterviewPlanGenerator;
+import com.aims.ai.router.AiFailureMessages;
 import com.aims.core.common.ErrorCode;
 import com.aims.core.common.Result;
 import com.aims.core.common.exception.BizException;
@@ -30,9 +32,12 @@ import io.swagger.v3.oas.annotations.tags.Tag;
 import jakarta.validation.Valid;
 import java.security.SecureRandom;
 import java.util.List;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
 import java.util.stream.Collectors;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -52,6 +57,9 @@ public class InterviewController {
 
     /** RAG 检索 Top-K。 */
     private static final int RAG_TOP_K = 10;
+
+    @Value("${aims.interview.plan-timeout-seconds:180}")
+    private long planTimeoutSeconds = 180;
 
     /** 默认题数。 */
     private static final int DEFAULT_QUESTION_COUNT = 10;
@@ -132,8 +140,9 @@ public class InterviewController {
         return Result.ok(mapped);
     }
 
-    @Operation(summary = "创建面试会话，这里只需要四个字段，简历id,岗位id,必须要，其他两个面试性格和accessps可以不传",
-        description = "创建面试会话（入参简历 ID），状态默认为 CREATED（不自动生成候选人链接）")
+    @Operation(
+            summary = "创建面试会话，这里只需要四个字段，简历id,岗位id,必须要，其他两个面试性格和accessps可以不传",
+            description = "创建面试会话（入参简历 ID），状态默认为 CREATED（不自动生成候选人链接）")
     @PostMapping("")
     public Result<InterviewResponse> create(@Valid @RequestBody CreateInterviewRequest req) {
         // 岗位必填校验（前端已必选，此处防御绕过前端直接调 API 的场景）
@@ -171,13 +180,13 @@ public class InterviewController {
 
     @Operation(
             summary = "生成候选人面试链接",
-            description = "生成访问令牌与密码，设为 CANDIDATE_ONLY 模式（仅 PLANNING/PAUSED 允许）")
+            description = "生成访问令牌与密码，设为 CANDIDATE_ONLY 模式（仅 READY/PAUSED 允许）")
     @PostMapping("/{id}/access/generate")
     public Result<InterviewAccessResponse> generateAccess(
             @PathVariable Long id, @RequestBody(required = false) ResetAccessPasswordRequest req) {
         InterviewSessionEntity entity = sessionService.getById(id);
         SessionStatus current = SessionStatus.valueOf(entity.getStatus());
-        if (current != SessionStatus.PLANNING && current != SessionStatus.PAUSED) {
+        if (current != SessionStatus.READY && current != SessionStatus.PAUSED) {
             throw new BizException(ErrorCode.SESSION_STATUS_CONFLICT, "请先生成面试计划后再生成候选人面试链接");
         }
         String token = sessionService.ensureAccessToken(id);
@@ -283,7 +292,7 @@ public class InterviewController {
         return Result.ok(InterviewResponse.from(entity));
     }
 
-    @Operation(summary = "生成面试计划", description = "生成面试计划，进入 PLANNING 状态；失败时状态置为 FAILED")
+    @Operation(summary = "生成面试计划", description = "生成中为 PLANNING，完成后为 READY；失败时为 FAILED")
     @PostMapping("/{id}/plan")
     public Result<InterviewResponse> plan(
             @PathVariable Long id, @RequestBody(required = false) StartPlanRequest req) {
@@ -305,9 +314,14 @@ public class InterviewController {
 
         // 1. 查会话
         InterviewSessionEntity session = sessionService.getById(id);
-        // 2. 校验状态为 CREATED
+        // 2. 只允许新建或尚未开始面试的计划失败记录重试
         SessionStatus current = SessionStatus.valueOf(session.getStatus());
-        if (current != SessionStatus.CREATED) {
+        if ((current != SessionStatus.CREATED && current != SessionStatus.FAILED)
+                || session.getPlanJson() != null
+                || session.getStartedAt() != null
+                || session.getEndedAt() != null
+                || session.getCurrentRoundId() != null
+                || session.getEvaluationStatus() != null) {
             throw new BizException(ErrorCode.SESSION_STATUS_CONFLICT);
         }
         // 3. 岗位判空兜底：存量无岗位或岗位被删除时，不进入 PLANNING，保持 CREATED 不变
@@ -318,49 +332,82 @@ public class InterviewController {
         if (position == null) {
             throw new BizException(ErrorCode.POSITION_NOT_SET, "岗位已被删除，无法生成计划");
         }
+        // 原子领取在异常处理外：抢占失败不能把其他请求的生成任务标成失败。
+        if (!sessionService.tryStartPlan(id)) {
+            throw new BizException(ErrorCode.SESSION_STATUS_CONFLICT, "该面试状态已变化，请刷新后再操作");
+        }
+        final int count = questionCount;
+        final String level = difficulty;
+        FutureTask<InterviewPlan> generation =
+                new FutureTask<>(
+                        () -> {
+                            ResumeEntity resume = resumeService.getById(session.getResumeId());
+                            List<QuestionSearchResult> ragResults;
+                            try {
+                                ragResults =
+                                        questionRagService
+                                                .search(position.getJdText(), RAG_TOP_K)
+                                                .results();
+                            } catch (Exception e) {
+                                throw new BizException(
+                                        ErrorCode.EMBEDDING_FAILED,
+                                        AiFailureMessages.describe(e, "向量检索模型"),
+                                        e);
+                            }
+                            return planGenerator.generate(
+                                    resume.getCandidateName(),
+                                    position.getTitle(),
+                                    position.getJdText(),
+                                    resumeSummaryBuilder.build(resume),
+                                    formatRagQuestions(ragResults),
+                                    count,
+                                    level,
+                                    estimatedMinutes);
+                        });
         try {
-            // 4. 进入 PLANNING
-            sessionService.updateStatus(id, SessionStatus.PLANNING);
-            // 5. 查简历
-            ResumeEntity resume = resumeService.getById(session.getResumeId());
-            // 6. RAG 检索
-            List<QuestionSearchResult> ragResults =
-                    questionRagService.search(position.getJdText(), RAG_TOP_K).results();
-            String ragQuestions = formatRagQuestions(ragResults);
-            // 7. 生成面试计划
-            InterviewPlan plan =
-                    planGenerator.generate(
-                            resume.getCandidateName(),
-                            position.getTitle(),
-                            position.getJdText(),
-                            resumeSummaryBuilder.build(resume),
-                            ragQuestions,
-                            questionCount,
-                            difficulty,
-                            estimatedMinutes);
-            // 8. 序列化并保存计划，保持在 PLANNING 状态等待用户确认
+            // 工作线程只计算，不写计划；超时后的迟到结果不能修改数据库。
+            Thread.startVirtualThread(generation);
+            InterviewPlan plan = generation.get(Math.max(1, planTimeoutSeconds), TimeUnit.SECONDS);
             String planJson = objectMapper.writeValueAsString(plan);
-            sessionService.savePlan(id, planJson);
-            // 8.1 落库面试官 TTS 语音开关（缺省 false）
-            sessionService.updateTtsEnabled(id, req != null ? req.ttsEnabled() : null);
-            // 9. 返回最新会话（状态为 PLANNING）
-            InterviewSessionEntity updated = sessionService.getById(id);
-            return Result.ok(InterviewResponse.from(updated));
-        } catch (BizException e) {
-            throw e;
+            if (!sessionService.completePlan(
+                    id, planJson, req != null && Boolean.TRUE.equals(req.ttsEnabled()))) {
+                throw new BizException(ErrorCode.SESSION_STATUS_CONFLICT, "面试已取消或状态已变化，生成结果未保存");
+            }
+            return Result.ok(InterviewResponse.from(sessionService.getById(id)));
         } catch (Exception e) {
-            log.error("生成面试计划失败 sessionId={}", id, e);
-            safeFail(id);
-            throw new BizException(ErrorCode.SESSION_PLAN_FAILED, e.getMessage());
+            String label = "面试计划模型";
+            for (Throwable cause = e; cause != null; cause = cause.getCause()) {
+                if (cause instanceof BizException biz
+                        && biz.getErrorCode() == ErrorCode.EMBEDDING_FAILED) {
+                    label = "向量检索模型";
+                    break;
+                }
+                if (cause.getCause() == cause) break;
+            }
+            String message =
+                    e instanceof BizException biz
+                                    && biz.getErrorCode() == ErrorCode.SESSION_STATUS_CONFLICT
+                            ? biz.getMessage()
+                            : AiFailureMessages.describe(e, label);
+            log.warn(
+                    "生成面试计划失败 sessionId={} type={} message={}",
+                    id,
+                    e.getClass().getSimpleName(),
+                    message);
+            safeFailPlan(id, message);
+            if (e instanceof InterruptedException) Thread.currentThread().interrupt();
+            throw new BizException(ErrorCode.SESSION_PLAN_FAILED, message);
+        } finally {
+            generation.cancel(true);
         }
     }
 
-    @Operation(summary = "开始面试", description = "从 PLANNING 状态进入 IN_PROGRESS，标记开始时间")
+    @Operation(summary = "开始面试", description = "从 READY 状态进入 IN_PROGRESS，标记开始时间")
     @PostMapping("/{id}/start")
     public Result<InterviewResponse> start(@PathVariable Long id) {
         InterviewSessionEntity session = sessionService.getById(id);
         SessionStatus current = SessionStatus.valueOf(session.getStatus());
-        if (current != SessionStatus.PLANNING) {
+        if (current != SessionStatus.READY) {
             throw new BizException(ErrorCode.SESSION_STATUS_CONFLICT);
         }
         if ("CANDIDATE_ONLY".equals(session.getAccessMode())) {
@@ -434,17 +481,14 @@ public class InterviewController {
      * <p>用于在库中看到 {@code status=FAILED} 或 {@code evaluation_status=FAILED} 后人工重驱：
      *
      * <ol>
-     *   <li>状态重置：有评分 → {@code FAILED → REPORTING}（只重跑报告）；无评分 → {@code FAILED →
-     *       EVALUATING}（整体重跑）
+     *   <li>状态重置：有评分 → {@code FAILED → REPORTING}（只重跑报告）；无评分 → {@code FAILED → EVALUATING}（整体重跑）
      *   <li>{@code evaluation_status} 置 {@code PENDING}、清空 {@code evaluation_error}
      *   <li>按重置后的阶段重发 Kafka 消息，交给既有消费端重新执行（消费端幂等守卫不会再拦）
      * </ol>
      *
      * <p>只允许对评估流程相关状态（FAILED / EVALUATING / REPORTING）调用，面试进行中的会话拒绝。
      */
-    @Operation(
-            summary = "重跑评估/报告",
-            description = "把失败的评估流程重置为可再次消费的状态并重发 Kafka 消息（有评分只重跑报告）")
+    @Operation(summary = "重跑评估/报告", description = "把失败的评估流程重置为可再次消费的状态并重发 Kafka 消息（有评分只重跑报告）")
     @PostMapping("/{id}/evaluation/retry")
     public Result<InterviewResponse> retryEvaluation(@PathVariable Long id) {
         // 1) 重置状态与失败标记（内部校验可重跑状态白名单）
@@ -501,9 +545,9 @@ public class InterviewController {
     }
 
     /** 安全地将会话置为 FAILED（忽略二次异常）。 */
-    private void safeFail(Long id) {
+    private void safeFailPlan(Long id, String message) {
         try {
-            sessionService.updateStatus(id, SessionStatus.FAILED);
+            sessionService.failPlan(id, message);
         } catch (Exception ex) {
             log.warn("将会话置为 FAILED 失败 sessionId={}", id, ex);
         }

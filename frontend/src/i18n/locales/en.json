@@ -36,14 +36,15 @@
     },
     "sessionStatus": {
       "CREATED": "Pending",
-      "PLANNING": "Planning",
+      "PLANNING": "Generating plan",
       "IN_PROGRESS": "In progress",
       "EVALUATING": "Evaluating",
       "REPORTING": "Reporting",
       "COMPLETED": "Completed",
       "PAUSED": "Paused",
       "CANCELLED": "Cancelled",
-      "FAILED": "Failed"
+      "FAILED": "Failed",
+      "READY": "Ready to start"
     },
     "persona": {
       "FRIENDLY": "Friendly",
@@ -463,7 +464,11 @@
     "saveFailed": "Save failed",
     "nameOptional": "Name (optional)",
     "autoFillHint": "Leave contact details blank to extract them after upload. Manually entered values are kept.",
-    "namePending": "Name not yet identified"
+    "namePending": "Name not yet identified",
+    "nameMismatch": "Saved name: “{{saved}}”. Parsed name: “{{parsed}}”.",
+    "nameMismatchHint": "Automatic parsing only fills blank fields. Edit and save to adopt the parsed name.",
+    "useParsedName": "Use parsed name (save to apply)",
+    "embeddingFailureHint": "Check the embedding model, API key and endpoint in Settings, then retry."
   },
   "interviews": {
     "title": "Interview Management",
@@ -651,7 +656,12 @@
       "resumeRequired": "Please select a candidate resume",
       "positionRequired": "Please select an interview position"
     },
-    "observerMode": "Observer"
+    "observerMode": "Observer",
+    "retryPlan": "Retry plan generation",
+    "planFailedTitle": "Interview plan generation failed",
+    "planFailedHint": "Generation has stopped. Check the model configuration, API key, and connection before retrying.",
+    "checkModelSettings": "Check model settings",
+    "planRequestTimeout": "Timed out waiting for the plan. Refresh to check its status and verify the model connection."
   },
   "rag": {
     "title": "RAG Search",

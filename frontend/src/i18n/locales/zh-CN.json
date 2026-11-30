@@ -36,14 +36,15 @@
     },
     "sessionStatus": {
       "CREATED": "待开始",
-      "PLANNING": "规划中",
+      "PLANNING": "生成中",
       "IN_PROGRESS": "进行中",
       "EVALUATING": "评估中",
       "REPORTING": "报告中",
       "COMPLETED": "已完成",
       "PAUSED": "已暂停",
       "CANCELLED": "已取消",
-      "FAILED": "失败"
+      "FAILED": "失败",
+      "READY": "待开始"
     },
     "persona": {
       "FRIENDLY": "温和型",
@@ -463,7 +464,11 @@
     "saveFailed": "保存失败",
     "nameOptional": "姓名（可选）",
     "autoFillHint": "姓名、电话和邮箱可以留空，上传后会从简历中自动识别；手动填写的内容优先保留。",
-    "namePending": "待识别姓名"
+    "namePending": "待识别姓名",
+    "nameMismatch": "当前保存姓名为“{{saved}}”，简历解析姓名为“{{parsed}}”。",
+    "nameMismatchHint": "自动解析只补齐空白字段，不覆盖已有信息。如需采用解析姓名，请编辑并保存。",
+    "useParsedName": "采用解析姓名（保存后生效）",
+    "embeddingFailureHint": "请检查系统设置中的向量模型、API Key 和服务地址，修正后再重试。"
   },
   "interviews": {
     "title": "面试管理",
@@ -651,7 +656,12 @@
       "resumeRequired": "请选择候选人简历",
       "positionRequired": "请选择面试岗位"
     },
-    "observerMode": "观察模式"
+    "observerMode": "观察模式",
+    "retryPlan": "重新生成计划",
+    "planFailedTitle": "面试计划生成失败",
+    "planFailedHint": "本次生成已停止，请检查模型配置、API Key 和服务连接后重试。",
+    "checkModelSettings": "检查模型配置",
+    "planRequestTimeout": "等待生成结果超时，请刷新查看面试状态，并检查模型服务连接。"
   },
   "rag": {
     "title": "RAG 检索",

@@ -28,7 +28,10 @@ export function useResume(id: number | undefined) {
     queryFn: () => http.get<ResumeResponse>(`/api/v1/resumes/${id}`),
     enabled: !!id,
     refetchInterval: (query) =>
-      ['PENDING', 'PROCESSING'].includes(query.state.data?.parseStatus ?? '') ? 3000 : false,
+      ['PENDING', 'PROCESSING'].includes(query.state.data?.parseStatus ?? '') ||
+      query.state.data?.embeddingStatus === 'PROCESSING'
+        ? 3000
+        : false,
   });
 }
 
@@ -82,6 +85,6 @@ export function useEmbedResume() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: number) => http.post<void>(`/api/v1/resumes/${id}/embed`),
-    onSuccess: () => qc.invalidateQueries({ queryKey: [KEY] }),
+    onSettled: () => qc.invalidateQueries({ queryKey: [KEY] }),
   });
 }

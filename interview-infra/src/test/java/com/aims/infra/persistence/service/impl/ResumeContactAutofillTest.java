@@ -107,4 +107,50 @@ class ResumeContactAutofillTest {
         verifyNoInteractions(candidates);
         verify(mapper).markParsed(eq(1L), anyString());
     }
+
+    @Test
+    void manualSaveWritesContactsAndParsedJsonWithoutCallingChatModel() throws Exception {
+        ResumeMapper mapper = mock(ResumeMapper.class);
+        AiChatFacade ai = mock(AiChatFacade.class);
+        ResumeEntity entity = new ResumeEntity();
+        entity.setId(3L);
+        entity.setParseStatus("PARSED");
+        entity.setCandidateName("z");
+        when(mapper.selectById(3L)).thenReturn(entity);
+        ParsedResume parsed =
+                new ParsedResume(
+                        "Correct name",
+                        null,
+                        null,
+                        null,
+                        null,
+                        null,
+                        List.of(),
+                        List.of(),
+                        List.of(),
+                        List.of());
+        var service =
+                new ResumeServiceImpl(
+                        mapper,
+                        mock(MinioClient.class),
+                        ai,
+                        mock(ModelRouter.class),
+                        new ObjectMapper(),
+                        mock(ResumeExperienceService.class),
+                        mock(CandidateService.class));
+        service.updateParsedResume(3L, parsed);
+        verify(mapper).updateParsedJson(eq(3L), contains("Correct name"));
+        verify(mapper, never()).fillMissingContact(anyLong(), any(), any(), any());
+        verifyNoInteractions(ai);
+        String sql =
+                String.join(
+                        " ",
+                        ResumeMapper.class
+                                .getMethod("updateParsedJson", Long.class, String.class)
+                                .getAnnotation(org.apache.ibatis.annotations.Update.class)
+                                .value());
+        assertTrue(sql.contains("candidate_name ="));
+        assertTrue(sql.contains("phone ="));
+        assertTrue(sql.contains("email ="));
+    }
 }

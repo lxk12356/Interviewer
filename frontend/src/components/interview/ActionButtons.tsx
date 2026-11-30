@@ -6,6 +6,7 @@ interface ActionButtonsProps {
   status: SessionStatus;
   /** 生成面试计划进行中：禁用「生成计划/开始面试」按钮，避免并发提交 */
   planning?: boolean;
+  canRetryPlan?: boolean;
   onStart?: () => void;
   onBeginInterview?: () => void;
   onCancel: () => void;
@@ -21,6 +22,7 @@ interface ActionButtonsProps {
 export function ActionButtons({
   status,
   planning = false,
+  canRetryPlan = false,
   onStart,
   onBeginInterview,
   onCancel,
@@ -48,6 +50,16 @@ export function ActionButtons({
       );
 
     case 'PLANNING':
+      return (
+        <div className="flex flex-wrap gap-2">
+          <SilverButton disabled>{t('interviews.generatingPlan')}</SilverButton>
+          <SilverButton variant="danger" onClick={onCancel}>
+            {t('common.cancel')}
+          </SilverButton>
+        </div>
+      );
+
+    case 'READY':
       return (
         <div className="flex flex-wrap gap-2">
           {onBeginInterview && (
@@ -91,9 +103,7 @@ export function ActionButtons({
               {t('interviews.enterRoom')}
             </SilverButton>
           )}
-          {onResume && (
-            <SilverButton onClick={onResume}>{t('interviews.resume')}</SilverButton>
-          )}
+          {onResume && <SilverButton onClick={onResume}>{t('interviews.resume')}</SilverButton>}
           {onFinish && (
             <SilverButton variant="ghost" onClick={onFinish}>
               {t('interviews.finish')}
@@ -134,6 +144,19 @@ export function ActionButtons({
       );
 
     case 'FAILED':
+      return (
+        <div className="flex flex-wrap gap-2">
+          {canRetryPlan && onStart && (
+            <SilverButton onClick={onStart} disabled={planning}>
+              {planning ? t('interviews.generatingPlan') : t('interviews.retryPlan')}
+            </SilverButton>
+          )}
+          {onEnterRoom && !canRetryPlan && (
+            <SilverButton onClick={onEnterRoom}>{t('interviews.review')}</SilverButton>
+          )}
+        </div>
+      );
+
     case 'CANCELLED':
       return (
         <div className="flex flex-wrap gap-2">

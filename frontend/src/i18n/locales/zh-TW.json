@@ -36,14 +36,15 @@
     },
     "sessionStatus": {
       "CREATED": "待開始",
-      "PLANNING": "規劃中",
+      "PLANNING": "生成中",
       "IN_PROGRESS": "進行中",
       "EVALUATING": "評估中",
       "REPORTING": "報告中",
       "COMPLETED": "已完成",
       "PAUSED": "已暫停",
       "CANCELLED": "已取消",
-      "FAILED": "失敗"
+      "FAILED": "失敗",
+      "READY": "待開始"
     },
     "persona": {
       "FRIENDLY": "溫和型",
@@ -463,7 +464,11 @@
     "saveFailed": "儲存失敗",
     "nameOptional": "姓名（選填）",
     "autoFillHint": "姓名、電話與電子郵件可留空，上傳後自動辨識；手動填寫的內容優先保留。",
-    "namePending": "待辨識姓名"
+    "namePending": "待辨識姓名",
+    "nameMismatch": "目前儲存姓名為「{{saved}}」，履歷解析姓名為「{{parsed}}」。",
+    "nameMismatchHint": "自動解析只補齊空白欄位，不覆蓋已有資訊。如需採用解析姓名，請編輯並儲存。",
+    "useParsedName": "採用解析姓名（儲存後生效）",
+    "embeddingFailureHint": "請檢查系統設定中的向量模型、API Key 與服務位址，修正後再重試。"
   },
   "interviews": {
     "title": "面試管理",
@@ -651,7 +656,12 @@
       "resumeRequired": "請選擇候選人簡歷",
       "positionRequired": "請選擇面試崗位"
     },
-    "observerMode": "觀察模式"
+    "observerMode": "觀察模式",
+    "retryPlan": "重新產生計劃",
+    "planFailedTitle": "面試計劃產生失敗",
+    "planFailedHint": "本次產生已停止，請檢查模型設定、API Key 和服務連線後重試。",
+    "checkModelSettings": "檢查模型設定",
+    "planRequestTimeout": "等待產生結果逾時，請重新整理查看面試狀態，並檢查模型服務連線。"
   },
   "rag": {
     "title": "RAG 檢索",
