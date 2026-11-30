@@ -13,6 +13,12 @@ export function useResumeList(query: ResumeQuery = {}) {
   return useQuery({
     queryKey: [KEY, query],
     queryFn: () => http.get<Page<ResumeResponse>>(`/api/v1/resumes?${params}`),
+    refetchInterval: (query) =>
+      query.state.data?.records.some((resume) =>
+        ['PENDING', 'PROCESSING'].includes(resume.parseStatus),
+      )
+        ? 3000
+        : false,
   });
 }
 
@@ -21,19 +27,15 @@ export function useResume(id: number | undefined) {
     queryKey: [KEY, id],
     queryFn: () => http.get<ResumeResponse>(`/api/v1/resumes/${id}`),
     enabled: !!id,
-    refetchInterval: (query) => (query.state.data?.parseStatus === 'PENDING' ? 3000 : false),
+    refetchInterval: (query) =>
+      ['PENDING', 'PROCESSING'].includes(query.state.data?.parseStatus ?? '') ? 3000 : false,
   });
 }
 
 export function useUploadResume() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (data: {
-      file: File;
-      candidateName: string;
-      phone?: string;
-      email?: string;
-    }) => {
+    mutationFn: (data: { file: File; candidateName: string; phone?: string; email?: string }) => {
       const formData = new FormData();
       formData.append('file', data.file);
       formData.append('candidateName', data.candidateName);

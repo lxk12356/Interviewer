@@ -109,8 +109,7 @@
     "submitting": "登录中...",
     "emptyError": "请输入用户名和密码",
     "success": "登录成功",
-    "failed": "登录失败",
-    "defaultAccount": "初始账号：admin / admin123"
+    "failed": "登录失败"
   },
   "dashboard": {
     "title": "平台概览",
@@ -461,7 +460,10 @@
     "awardPlaceholder": "输入奖项/证书后回车添加",
     "noAwards": "暂无竞赛/证书数据",
     "saveSuccess": "修改已保存",
-    "saveFailed": "保存失败"
+    "saveFailed": "保存失败",
+    "nameOptional": "姓名（可选）",
+    "autoFillHint": "姓名、电话和邮箱可以留空，上传后会从简历中自动识别；手动填写的内容优先保留。",
+    "namePending": "待识别姓名"
   },
   "interviews": {
     "title": "面试管理",

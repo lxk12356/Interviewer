@@ -33,9 +33,9 @@ public class ModelHandleFactory {
 
     private static final Logger log = LoggerFactory.getLogger(ModelHandleFactory.class);
 
-    private final LoggingAdvisor loggingAdvisor;//每一次调用大模型的时候，用于打印日志100
-    private final TokenMeterAdvisor tokenMeterAdvisor;//每一次调用大模型的时候，用于打印日志200
-    private final RetryAdvisor retryAdvisor;//重试日志300
+    private final LoggingAdvisor loggingAdvisor; // 每一次调用大模型的时候，用于打印日志100
+    private final TokenMeterAdvisor tokenMeterAdvisor; // 每一次调用大模型的时候，用于打印日志200
+    private final RetryAdvisor retryAdvisor; // 重试日志300
 
     public ModelHandleFactory(
             LoggingAdvisor loggingAdvisor,
@@ -131,6 +131,16 @@ public class ModelHandleFactory {
                         retryAdvisor);
 
         // 主备切换目标：fallback 形如 "provider:model"
+        ChatClient uncappedChatClient =
+                buildChatClient(
+                        api,
+                        tierConfig.model(),
+                        tierConfig,
+                        loggingAdvisor,
+                        tokenMeterAdvisor,
+                        retryAdvisor,
+                        true);
+        ChatClient uncappedFallbackClient = null;
         ChatClient fallbackClient = null;
         String fallbackModel = null;
         if (tierConfig.fallback() != null && !tierConfig.fallback().isBlank()) {
@@ -160,7 +170,27 @@ public class ModelHandleFactory {
                             tokenMeterAdvisor,
                             retryAdvisor);
         }
-        return ModelHandle.chat(tier, tierConfig, chatClient, fallbackClient, fallbackModel, gate);
+        if (fallbackClient != null) {
+            String fallbackProvider = tierConfig.fallback().split(":", 2)[0];
+            uncappedFallbackClient =
+                    buildChatClient(
+                            apis.get(fallbackProvider),
+                            fallbackModel,
+                            tierConfig,
+                            loggingAdvisor,
+                            tokenMeterAdvisor,
+                            retryAdvisor,
+                            true);
+        }
+        return ModelHandle.chat(
+                tier,
+                tierConfig,
+                chatClient,
+                fallbackClient,
+                fallbackModel,
+                gate,
+                uncappedChatClient,
+                uncappedFallbackClient);
     }
 
     private ChatClient buildChatClient(
@@ -170,11 +200,23 @@ public class ModelHandleFactory {
             LoggingAdvisor loggingAdvisor,
             TokenMeterAdvisor tokenMeterAdvisor,
             RetryAdvisor retryAdvisor) {
+        return buildChatClient(
+                api, model, tierConfig, loggingAdvisor, tokenMeterAdvisor, retryAdvisor, false);
+    }
+
+    private ChatClient buildChatClient(
+            OpenAiApi api,
+            String model,
+            AiModelProperties.TierConfig tierConfig,
+            LoggingAdvisor loggingAdvisor,
+            TokenMeterAdvisor tokenMeterAdvisor,
+            RetryAdvisor retryAdvisor,
+            boolean withoutOutputLimit) {
         OpenAiChatOptions.Builder optionsBuilder =
                 OpenAiChatOptions.builder()
                         .model(model)
                         .temperature(tierConfig.temperature())
-                        .maxTokens(tierConfig.maxTokens());
+                        .maxTokens(withoutOutputLimit ? null : tierConfig.maxTokens());
 
         // DeepSeek 推理模型思考模式控制（OpenAI 兼容 extra_body）：
         //   thinking: enabled/disabled（或 true/false），留空则不设置走模型默认

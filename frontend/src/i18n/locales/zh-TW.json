@@ -109,8 +109,7 @@
     "submitting": "登入中...",
     "emptyError": "請輸入使用者名稱和密碼",
     "success": "登入成功",
-    "failed": "登入失敗",
-    "defaultAccount": "初始帳號：admin / admin123"
+    "failed": "登入失敗"
   },
   "dashboard": {
     "title": "平台概覽",
@@ -461,7 +460,10 @@
     "awardPlaceholder": "輸入獎項/證書後按 Enter 新增",
     "noAwards": "暫無競賽/證書資料",
     "saveSuccess": "修改已儲存",
-    "saveFailed": "儲存失敗"
+    "saveFailed": "儲存失敗",
+    "nameOptional": "姓名（選填）",
+    "autoFillHint": "姓名、電話與電子郵件可留空，上傳後自動辨識；手動填寫的內容優先保留。",
+    "namePending": "待辨識姓名"
   },
   "interviews": {
     "title": "面試管理",

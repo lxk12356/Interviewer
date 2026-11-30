@@ -49,6 +49,24 @@ public interface ResumeMapper extends BaseMapper<ResumeEntity> {
                     + " parse_error = NULL, parsed_at = now(), updated_at = now() WHERE id = #{id}")
     int markParsed(@Param("id") Long id, @Param("parsedJson") String parsedJson);
 
+    /** 仅补齐空白基本信息；SQL 判断当前值，避免覆盖人工填写。 */
+    @Update(
+            "UPDATE resume SET"
+                    + " candidate_name = COALESCE(NULLIF(BTRIM(candidate_name), ''), #{name}, ''),"
+                    + " phone = COALESCE(NULLIF(BTRIM(phone), ''), #{phone}),"
+                    + " email = COALESCE(NULLIF(BTRIM(email), ''), #{email}),"
+                    + " updated_at = now() WHERE id = #{id}")
+    int fillMissingContact(
+            @Param("id") Long id,
+            @Param("name") String name,
+            @Param("phone") String phone,
+            @Param("email") String email);
+
+    @Update(
+            "UPDATE resume SET candidate_id = #{candidateId} WHERE id = #{id} AND candidate_id IS"
+                    + " NULL")
+    int bindCandidateIfMissing(@Param("id") Long id, @Param("candidateId") Long candidateId);
+
     /** 人工修改 parsedJson，不改动 parse_status / parsed_at。 */
     @Update(
             "UPDATE resume SET parsed_json = #{parsedJson}::jsonb, updated_at = now() WHERE id ="

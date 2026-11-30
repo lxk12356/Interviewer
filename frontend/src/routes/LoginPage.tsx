@@ -49,7 +49,7 @@ export function LoginPage() {
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="admin"
+                placeholder={t('login.username')}
                 autoFocus
                 className="w-full rounded-lg border border-border-default bg-surface-overlay px-3 py-2 text-text-primary placeholder:text-text-muted focus:border-accent-primary focus:outline-none"
               />
@@ -71,9 +71,6 @@ export function LoginPage() {
             </SilverButton>
           </form>
         </GlassCard>
-        <p className="mt-4 text-center text-xs text-text-muted">
-          {t('login.defaultAccount')}
-        </p>
       </div>
     </div>
   );

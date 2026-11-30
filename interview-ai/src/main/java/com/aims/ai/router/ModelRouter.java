@@ -24,7 +24,7 @@ import reactor.core.publisher.Flux;
 public class ModelRouter {
 
     private static final Logger log = LoggerFactory.getLogger(ModelRouter.class);
-    private static final int DEFAULT_EMBEDDING_DIMENSIONS = 2048;//向量维度
+    private static final int DEFAULT_EMBEDDING_DIMENSIONS = 2048; // 向量维度
 
     /** 句柄工厂：非 null 时支持 {@link #refresh} 热刷新（正常装配路径注入）；单测直建时可省略。 */
     private final ModelHandleFactory factory;
@@ -91,9 +91,15 @@ public class ModelRouter {
      * @param action 入参为当前生效的 ChatClient 与模型名（fallback 时为降级模型名，保证计量归因正确）
      */
     public <T> T executeCall(ModelTier tier, BiFunction<ChatClient, String, T> action) {
+        return executeCall(tier, false, action);
+    }
+
+    /** 仅指定调用使用无项目输出上限的主备客户端，仍保留降级和计量。 */
+    public <T> T executeCall(
+            ModelTier tier, boolean withoutOutputLimit, BiFunction<ChatClient, String, T> action) {
         ModelHandle handle = resolve(tier);
         try {
-            return action.apply(handle.chatClient(), handle.config().model());
+            return action.apply(handle.chatClient(withoutOutputLimit), handle.config().model());
         } catch (AiOutputParseException e) {
             throw e;
         } catch (Exception primary) {
@@ -105,7 +111,8 @@ public class ModelRouter {
             }
             recordFallback(tier, handle.config().model(), handle.fallbackModel(), primary);
             try {
-                return action.apply(handle.fallbackClient(), handle.fallbackModel());
+                return action.apply(
+                        handle.fallbackClient(withoutOutputLimit), handle.fallbackModel());
             } catch (Exception fallback) {
                 fallback.addSuppressed(primary);
                 throw new AiException(

@@ -109,8 +109,7 @@
     "submitting": "Signing in...",
     "emptyError": "Please enter username and password",
     "success": "Signed in successfully",
-    "failed": "Sign in failed",
-    "defaultAccount": "Default account: admin / admin123"
+    "failed": "Sign in failed"
   },
   "dashboard": {
     "title": "Overview",
@@ -461,7 +460,10 @@
     "awardPlaceholder": "Type an award/certificate and press Enter to add",
     "noAwards": "No award/certificate data",
     "saveSuccess": "Changes saved",
-    "saveFailed": "Save failed"
+    "saveFailed": "Save failed",
+    "nameOptional": "Name (optional)",
+    "autoFillHint": "Leave contact details blank to extract them after upload. Manually entered values are kept.",
+    "namePending": "Name not yet identified"
   },
   "interviews": {
     "title": "Interview Management",
